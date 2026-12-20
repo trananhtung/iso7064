@@ -21,7 +21,7 @@
 
 #![no_std]
 #![forbid(unsafe_code)]
-#![doc(html_root_url = "https://docs.rs/iso7064/0.1.0")]
+#![doc(html_root_url = "https://docs.rs/iso7064/0.1.1")]
 
 extern crate alloc;
 
@@ -69,7 +69,9 @@ fn mod97(value: &str) -> i64 {
         } else {
             (10, i64::from(b'0'))
         };
-        buffer = (buffer * multiplier - offset + code) % 97;
+        // `rem_euclid`, not `%`: a character below `'0'` makes the sum negative, and a
+        // truncating remainder would then leave the result outside `0..=96`.
+        buffer = (buffer * multiplier - offset + code).rem_euclid(97);
     }
     buffer
 }
@@ -94,8 +96,18 @@ pub fn compute(value: &str) -> Result<i64, Error> {
 
 /// Compute the MOD 97 of `value` without validating its format.
 ///
-/// Matches the reference's `computeWithoutCheck`; use [`compute`] unless you have already
-/// validated the input.
+/// Matches the reference's `computeWithoutCheck` for every input made of characters from
+/// `'0'` upwards; use [`compute`] unless you have already validated the input.
+///
+/// The result is always in `0..=96`. For input containing a character below `'0'` (such
+/// as `'!'` or a space) the npm package returns a negative number, because JavaScript's
+/// `%` keeps the sign of the dividend; this function returns the equivalent non-negative
+/// remainder instead.
+///
+/// ```
+/// # use iso7064::compute_without_check;
+/// assert_eq!(compute_without_check("!"), 82); // the npm package returns -15
+/// ```
 #[must_use]
 pub fn compute_without_check(value: &str) -> i64 {
     mod97(value)
@@ -149,6 +161,25 @@ mod tests {
         assert_eq!(compute_without_check("abc"), 66);
         assert_eq!(compute_without_check("a!b"), 94);
         assert_eq!(compute_without_check("969500KSV493XWY0PS"), 54);
+    }
+
+    // Regression (#1): characters below `'0'` used to produce negative remainders.
+    #[test]
+    fn compute_without_check_is_never_negative() {
+        assert_eq!(compute_without_check("!"), 82);
+        assert_eq!(compute_without_check(" !"), 19);
+        assert_eq!(compute_without_check("/"), 96);
+        assert_eq!(compute_without_check(""), 0);
+        // every one- and two-character string over Basic Latin and Latin-1 stays in range
+        let chars: alloc::vec::Vec<char> = (0u8..=255).map(char::from).collect();
+        for &a in &chars {
+            let one = alloc::format!("{a}");
+            assert!((0..=96).contains(&compute_without_check(&one)), "{one:?}");
+            for &b in &chars {
+                let two = alloc::format!("{a}{b}");
+                assert!((0..=96).contains(&compute_without_check(&two)), "{two:?}");
+            }
+        }
     }
 
     #[test]
