@@ -15,7 +15,7 @@ more. A faithful Rust port of the [`iso-7064`](https://www.npmjs.com/package/iso
 package, plus standard validation and check-digit-generation helpers.
 
 - **Zero dependencies**, **`#![no_std]`**
-- `compute` / `compute_without_check` (faithful to the reference)
+- `compute` / `compute_without_check` (faithful to the reference; `compute_without_check` always returns `0..=96`, also for characters below `0`, where the reference goes negative)
 - `is_valid` and `generate_check_digits`
 - Differential-tested against the reference `iso-7064` implementation (60k cases)
 

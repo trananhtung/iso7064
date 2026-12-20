@@ -5,7 +5,11 @@ use iso7064::{compute, generate_check_digits, is_valid, Error};
 #[test]
 fn lei_examples() {
     // Real LEIs (18-char base + 2 check digits) validate, and we can regenerate the check.
-    for lei in ["969500KSV493XWY0PS33", "5493001KJTIIGC8Y1R12", "MAINSARDELLA32434312"] {
+    for lei in [
+        "969500KSV493XWY0PS33",
+        "5493001KJTIIGC8Y1R12",
+        "MAINSARDELLA32434312",
+    ] {
         assert!(is_valid(lei), "{lei} should validate");
         let (base, check) = lei.split_at(18);
         assert_eq!(generate_check_digits(base).unwrap(), check);
